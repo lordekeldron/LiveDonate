@@ -1,10 +1,10 @@
 import type { Platform } from '../shared/types.ts';
 
 interface PlatformBadgeProps {
-  platform: Platform | 'crypto';
+  platform: Platform | 'crypto' | 'pix';
 }
 
-const CONFIG: Record<Platform | 'crypto', { label: string; colorClass: string; dotColor: string }> = {
+const CONFIG: Record<Platform | 'crypto' | 'pix', { label: string; colorClass: string; dotColor: string }> = {
   twitch: {
     label: 'Twitch',
     colorClass: 'text-[#A970FF]',
@@ -24,6 +24,11 @@ const CONFIG: Record<Platform | 'crypto', { label: string; colorClass: string; d
     label: 'Stablecoin',
     colorClass: 'text-emerald-400',
     dotColor: 'bg-emerald-400',
+  },
+  pix: {
+    label: 'Pix',
+    colorClass: 'text-teal-300',
+    dotColor: 'bg-teal-400',
   },
 };
 
