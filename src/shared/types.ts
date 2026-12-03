@@ -1,4 +1,5 @@
 export type Platform = 'twitch' | 'kick' | 'youtube';
+export type PaymentPlatform = Platform | 'crypto' | 'pix';
 export type Stablecoin = 'USDC' | 'USDT' | 'DAI' | 'BRLA';
 export type CryptoNetwork = 'Polygon' | 'Base' | 'Arbitrum' | 'Solana';
 export type AlertEventType = 'donation' | 'follow' | 'sub';
@@ -49,7 +50,7 @@ export interface AnimatedGifItem {
 export interface ModerationItem {
   id: string;
   type: AlertEventType;
-  platform: Platform | 'crypto';
+  platform: PaymentPlatform;
   senderName: string;
   message: string;
   stablecoin?: Stablecoin;
@@ -171,6 +172,22 @@ export interface MonthlyReportRow {
   retentionRate: number;
 }
 
+export interface PendingPixDonation {
+  paymentId: string;
+  externalReference: string;
+  senderName: string;
+  message: string;
+  amountBrl: number;
+  amountUsd: number;
+  memeId?: string;
+  gifId?: string;
+  audioDataUrl?: string;
+  audioDurationSec?: number;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired';
+  createdAt: string;
+  paidAt?: string;
+}
+
 export interface AppState {
   wallet: WalletConfig;
   channels: PlatformChannelConfig;
@@ -183,6 +200,7 @@ export interface AppState {
   botCommands: BotCommand[];
   platformStats: PlatformStats[];
   monthlyReports: MonthlyReportRow[];
+  pendingPixDonations: PendingPixDonation[];
 }
 
 export type WsServerEvent =
