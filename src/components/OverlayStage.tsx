@@ -27,7 +27,9 @@ export function OverlayStage({
   useEffect(() => {
     setImgError(false);
     if (alert) {
-      playAlertAudio(alert.soundPreset, alert.audioDataUrl);
+      void playAlertAudio(alert.soundPreset, alert.audioDataUrl, {
+        isDonation: alert.type === 'donation',
+      });
     }
   }, [alert?.id]);
 
@@ -41,11 +43,17 @@ export function OverlayStage({
         ? 'Kick'
         : alert?.platform === 'youtube'
           ? 'YouTube'
-          : 'Web3';
+          : alert?.platform === 'pix'
+            ? 'Pix'
+            : 'Web3';
 
   const amountLabel =
-    alert?.type === 'donation' && alert.amountToken
-      ? `${alert.amountToken} ${alert.stablecoin ?? 'USDC'}`
+    alert?.type === 'donation'
+      ? alert.paymentMethod === 'pix' || alert.platform === 'pix'
+        ? `R$ ${(alert.amountBrl ?? 0).toFixed(2)}`
+        : alert.amountToken !== undefined
+          ? `${alert.amountToken} ${alert.stablecoin ?? 'USDC'}`
+          : undefined
       : undefined;
 
   const headline =
@@ -161,18 +169,35 @@ export function OverlayStage({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs text-slate-400">
                     <PlatformLabel platform={alert.platform} />
-                    {alert.network && (
+                    {alert.paymentMethod === 'pix' || alert.platform === 'pix' ? (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span>{alert.network}</span>
+                        <span>Pix Instantâneo</span>
+                        {alert.amountUsd !== undefined && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono text-emerald-400 font-semibold">
+                              ~US$ {alert.amountUsd.toFixed(2)}
+                            </span>
+                          </>
+                        )}
                       </>
-                    )}
-                    {alert.amountUsd !== undefined && (
+                    ) : (
                       <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono text-emerald-400 font-semibold">
-                          ~R$ {convertUsdToBrl(alert.amountUsd).toFixed(2)}
-                        </span>
+                        {alert.network && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{alert.network}</span>
+                          </>
+                        )}
+                        {alert.amountUsd !== undefined && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono text-emerald-400 font-semibold">
+                              ~R$ {convertUsdToBrl(alert.amountUsd).toFixed(2)}
+                            </span>
+                          </>
+                        )}
                       </>
                     )}
                   </div>
@@ -206,7 +231,11 @@ export function OverlayStage({
                   ) : (
                     <span className="inline-flex items-center gap-1.5">
                       <Volume2 className="w-3.5 h-3.5" />
-                      Som: {alert.soundPreset}
+                      {alert.type === 'donation'
+                        ? alert.soundPreset === 'ca-ching'
+                          ? 'Som: Ca-ching (Donate SFX)'
+                          : `Som: Ca-ching + ${alert.soundPreset}`
+                        : `Som: ${alert.soundPreset}`}
                     </span>
                   )}
                   {alert.memeTitle && (

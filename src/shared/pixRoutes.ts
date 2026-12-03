@@ -52,17 +52,18 @@ export function registerPixRoutes(app: Express, deps: Deps): void {
       ? 'custom-voice'
       : meme
         ? meme.soundPreset
-        : rule.soundPreset;
+        : 'ca-ching';
 
     const item: ModerationItem = {
       id: generateId('mod'),
       type: 'donation',
       platform: 'pix',
+      paymentMethod: 'pix',
       senderName: pending.senderName,
       message: pending.message,
-      amountToken: pending.amountBrl,
+      amountBrl: pending.amountBrl,
       amountUsd: pending.amountUsd,
-      txHash: `pix-${pending.paymentId}`,
+      pixEndToEndId: `MP-${pending.paymentId}`,
       memeId: meme?.id,
       memeTitle: meme?.title,
       memeImageUrl: meme?.imageUrl,
@@ -88,6 +89,9 @@ export function registerPixRoutes(app: Express, deps: Deps): void {
     if (latestMonth) {
       latestMonth.donationsUsd = Number(
         (latestMonth.donationsUsd + pending.amountUsd).toFixed(2),
+      );
+      latestMonth.pixBrl = Number(
+        ((latestMonth.pixBrl ?? 0) + pending.amountBrl).toFixed(2),
       );
     }
 

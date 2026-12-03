@@ -27,6 +27,7 @@ import { playAlertAudio } from '../utils/soundEngine.ts';
 interface ModerationViewProps {
   queue: ModerationItem[];
   alertRules: Record<AlertEventType, AlertRuleConfig>;
+  overlayToken: string;
   activeOverlayAlert: ModerationItem | null;
   onDismissOverlay: () => void;
   onModerateAction: (id: string, action: 'approve' | 'reject' | 'replay') => Promise<void>;
@@ -36,6 +37,7 @@ interface ModerationViewProps {
 export function ModerationView({
   queue,
   alertRules,
+  overlayToken,
   activeOverlayAlert,
   onDismissOverlay,
   onModerateAction,
@@ -81,7 +83,7 @@ export function ModerationView({
               Monitor do Overlay (StreamLabs / OBS)
             </h2>
             <a
-              href="/overlay?preview=1"
+              href={`/overlay?preview=1&token=${encodeURIComponent(overlayToken)}`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0"
@@ -250,13 +252,25 @@ export function ModerationView({
                         </span>
                         <span aria-hidden="true">·</span>
                         <PlatformLabel platform={item.platform} />
-                        {item.amountToken !== undefined && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono font-semibold text-emerald-400">
-                              {item.amountToken} {item.stablecoin} (~R$ {convertUsdToBrl(item.amountUsd ?? 0).toFixed(2)})
-                            </span>
-                          </>
+                        {item.paymentMethod === 'pix' || item.platform === 'pix' ? (
+                          item.amountBrl !== undefined && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono font-semibold text-emerald-400">
+                                R$ {item.amountBrl.toFixed(2)}
+                                {item.amountUsd !== undefined ? ` (~US$ ${item.amountUsd.toFixed(2)})` : ''}
+                              </span>
+                            </>
+                          )
+                        ) : (
+                          item.amountToken !== undefined && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono font-semibold text-emerald-400">
+                                {item.amountToken} {item.stablecoin} (~R$ {convertUsdToBrl(item.amountUsd ?? 0).toFixed(2)})
+                              </span>
+                            </>
+                          )
                         )}
                         {item.network && (
                           <>
@@ -285,6 +299,11 @@ export function ModerationView({
                       <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-slate-400">
                         {item.memeTitle && <span>Meme: {item.memeTitle}</span>}
                         {item.gifTitle && <span>GIF: {item.gifTitle}</span>}
+                        {item.pixEndToEndId && (
+                          <span className="font-mono">
+                            Pix: {item.pixEndToEndId.slice(0, 10)}...{item.pixEndToEndId.slice(-6)}
+                          </span>
+                        )}
                         {item.txHash && (
                           <span className="font-mono">
                             Tx: {item.txHash.slice(0, 10)}...{item.txHash.slice(-6)}
@@ -292,7 +311,11 @@ export function ModerationView({
                         )}
                         <button
                           type="button"
-                          onClick={() => playAlertAudio(item.soundPreset, item.audioDataUrl)}
+                          onClick={() =>
+                            void playAlertAudio(item.soundPreset, item.audioDataUrl, {
+                              isDonation: item.type === 'donation',
+                            })
+                          }
                           className="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
                         >
                           {item.audioDataUrl ? <Mic className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}

@@ -25,6 +25,7 @@ const ANIMATIONS: { value: AnimationPreset; label: string }[] = [
 ];
 
 const SOUNDS: { value: SoundPreset; label: string }[] = [
+  { value: 'ca-ching', label: 'Ca-ching (Donate SFX)' },
   { value: 'coin-chime', label: 'Moeda Arcade' },
   { value: 'cash-register', label: 'Caixa Registradora' },
   { value: 'airhorn', label: 'Buzina de Festa' },
@@ -85,7 +86,7 @@ export function AlertsStreamlabsView({
             </p>
           </div>
           <a
-            href="/overlay?preview=1"
+            href={`/overlay?preview=1&token=${encodeURIComponent(overlayToken)}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1A2234] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-100 whitespace-nowrap shrink-0 self-start"

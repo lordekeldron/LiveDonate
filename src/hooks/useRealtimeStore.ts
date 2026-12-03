@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL_APP_STATE } from '../shared/seedData.ts';
-import type { AppState, ModerationItem, WsServerEvent } from '../shared/types.ts';
+import type {
+  AlertEventType,
+  AlertRuleConfig,
+  AppState,
+  ModerationItem,
+  WsServerEvent,
+} from '../shared/types.ts';
+
+export interface RealtimeStoreOptions {
+  mode: 'streamer' | 'overlay' | 'tip';
+  authToken?: string | null;
+  overlayToken?: string;
+}
 
 export interface RealtimeStoreResult {
   state: AppState;
@@ -11,7 +23,11 @@ export interface RealtimeStoreResult {
   refreshState: () => Promise<void>;
 }
 
-export function useRealtimeStore(): RealtimeStoreResult {
+export function useRealtimeStore({
+  mode,
+  authToken,
+  overlayToken,
+}: RealtimeStoreOptions): RealtimeStoreResult {
   const [state, setState] = useState<AppState>(INITIAL_APP_STATE);
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -20,8 +36,33 @@ export function useRealtimeStore(): RealtimeStoreResult {
   const timerRef = useRef<number | null>(null);
 
   const refreshState = useCallback(async () => {
+    if (mode === 'tip') {
+      setLoading(false);
+      return;
+    }
+    if (mode === 'streamer' && !authToken) {
+      setLoading(false);
+      return;
+    }
+
     try {
-      const res = await fetch('/api/state');
+      if (mode === 'overlay') {
+        const token = overlayToken || INITIAL_APP_STATE.wallet.streamlabsOverlayToken;
+        const res = await fetch(`/api/public/overlay-state?token=${encodeURIComponent(token)}`);
+        if (res.ok) {
+          const data = (await res.json()) as {
+            alertRules: Record<AlertEventType, AlertRuleConfig>;
+          };
+          setState((prev) => ({ ...prev, alertRules: data.alertRules }));
+        }
+        return;
+      }
+
+      const res = await fetch('/api/state', {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      });
       if (res.ok) {
         const data = (await res.json()) as AppState;
         setState(data);
@@ -31,13 +72,19 @@ export function useRealtimeStore(): RealtimeStoreResult {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [mode, authToken, overlayToken]);
 
   useEffect(() => {
     refreshState();
   }, [refreshState]);
 
   useEffect(() => {
+    if (mode === 'tip') return;
+    if (mode === 'streamer' && !authToken) {
+      setConnected(false);
+      return;
+    }
+
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
     let unmounted = false;
@@ -45,7 +92,12 @@ export function useRealtimeStore(): RealtimeStoreResult {
     function connect() {
       if (unmounted) return;
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+      const tokenParam =
+        mode === 'overlay'
+          ? overlayToken || INITIAL_APP_STATE.wallet.streamlabsOverlayToken
+          : authToken || '';
+      const wsUrl = `${proto}//${window.location.host}/ws?role=${mode}&token=${encodeURIComponent(tokenParam)}`;
+      ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
         if (!unmounted) setConnected(true);
@@ -58,6 +110,13 @@ export function useRealtimeStore(): RealtimeStoreResult {
           switch (msg.type) {
             case 'state:sync':
               setState(msg.payload);
+              setLoading(false);
+              break;
+            case 'overlay:sync':
+              setState((prev) => ({
+                ...prev,
+                alertRules: msg.payload.alertRules,
+              }));
               setLoading(false);
               break;
             case 'moderation:queued':
@@ -133,7 +192,7 @@ export function useRealtimeStore(): RealtimeStoreResult {
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       ws?.close();
     };
-  }, []);
+  }, [mode, authToken, overlayToken]);
 
   // Process alert queue sequentially
   useEffect(() => {

@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { Copy, Check, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Copy, Check, ExternalLink, ShieldCheck, Camera, QrCode } from 'lucide-react';
 import { convertUsdToBrl } from '../shared/alertsAndAnalytics.ts';
 import type {
   CryptoNetwork,
   ModerationItem,
+  PixKeyType,
   Stablecoin,
   WalletConfig,
 } from '../shared/types.ts';
+import { PlatformLabel } from './PlatformBadge.tsx';
 
 interface WalletViewProps {
   wallet: WalletConfig;
@@ -17,6 +19,13 @@ interface WalletViewProps {
 
 const ALL_COINS: Stablecoin[] = ['USDC', 'USDT', 'DAI', 'BRLA'];
 const ALL_NETWORKS: CryptoNetwork[] = ['Base', 'Polygon', 'Arbitrum', 'Solana'];
+const PIX_TYPES: { value: PixKeyType; label: string }[] = [
+  { value: 'aleatoria', label: 'Chave Aleatória (EVP)' },
+  { value: 'email', label: 'E-mail' },
+  { value: 'cpf', label: 'CPF' },
+  { value: 'cnpj', label: 'CNPJ' },
+  { value: 'telefone', label: 'Telefone' },
+];
 
 export function WalletView({
   wallet,
@@ -26,25 +35,105 @@ export function WalletView({
 }: WalletViewProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const [streamerNameDraft, setStreamerNameDraft] = useState(wallet.streamerName);
+  const [avatarUrlDraft, setAvatarUrlDraft] = useState(wallet.streamerAvatarUrl);
+  const [evmDraft, setEvmDraft] = useState(wallet.evmAddress);
+  const [solanaDraft, setSolanaDraft] = useState(wallet.solanaAddress);
+  const [pixKeyDraft, setPixKeyDraft] = useState(wallet.pixKey);
+  const [pixCityDraft, setPixCityDraft] = useState(wallet.pixMerchantCity);
+
+  useEffect(() => {
+    setStreamerNameDraft(wallet.streamerName);
+    setAvatarUrlDraft(wallet.streamerAvatarUrl);
+    setEvmDraft(wallet.evmAddress);
+    setSolanaDraft(wallet.solanaAddress);
+    setPixKeyDraft(wallet.pixKey);
+    setPixCityDraft(wallet.pixMerchantCity);
+  }, [
+    wallet.streamerName,
+    wallet.streamerAvatarUrl,
+    wallet.evmAddress,
+    wallet.solanaAddress,
+    wallet.pixKey,
+    wallet.pixMerchantCity,
+  ]);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
   const publicTipUrl = `${origin}/tip`;
-
-  const cryptoDonations = donations.filter((d) => d.type === 'donation');
+  const allDonations = donations.filter((d) => d.type === 'donation');
 
   function copyValue(key: string, val: string) {
+    if (!val) return;
     navigator.clipboard?.writeText(val);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1800);
   }
 
-  async function savePatch(patch: Partial<WalletConfig>) {
+  async function savePatch(patch: Partial<WalletConfig>, feedbackText = 'Configurações salvas') {
     setSaving(true);
+    setAvatarError(null);
     try {
       await onUpdateWallet({ ...wallet, ...patch });
+      setSavedFeedback(feedbackText);
+      setTimeout(() => setSavedFeedback(null), 2200);
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError(null);
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError('Escolha uma imagem de até 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatarUrlDraft(reader.result);
+        void savePatch({ streamerAvatarUrl: reader.result }, 'Foto de perfil atualizada!');
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmedUrl = avatarUrlDraft.trim();
+    if (
+      trimmedUrl &&
+      !trimmedUrl.startsWith('data:image/') &&
+      !trimmedUrl.startsWith('https://') &&
+      !trimmedUrl.startsWith('/src/')
+    ) {
+      setAvatarError('A URL da foto deve começar com https:// ou ser enviada do dispositivo.');
+      return;
+    }
+    await savePatch(
+      {
+        streamerName: streamerNameDraft.trim() || 'MaitoManTV',
+        streamerAvatarUrl: trimmedUrl || wallet.streamerAvatarUrl,
+      },
+      'Perfil atualizado!',
+    );
+  }
+
+  async function handleSaveReceivingAccounts(e: React.FormEvent) {
+    e.preventDefault();
+    await savePatch(
+      {
+        evmAddress: evmDraft.trim(),
+        solanaAddress: solanaDraft.trim(),
+        pixKey: pixKeyDraft.trim(),
+        pixMerchantCity: pixCityDraft.trim() || 'SAO PAULO',
+      },
+      'Carteiras e Chave Pix salvas!',
+    );
   }
 
   function toggleCoin(coin: Stablecoin) {
@@ -53,7 +142,7 @@ export function WalletView({
     const next = exists
       ? wallet.acceptedCoins.filter((c) => c !== coin)
       : [...wallet.acceptedCoins, coin];
-    savePatch({ acceptedCoins: next });
+    void savePatch({ acceptedCoins: next });
   }
 
   function toggleNetwork(network: CryptoNetwork) {
@@ -62,21 +151,103 @@ export function WalletView({
     const next = exists
       ? wallet.acceptedNetworks.filter((n) => n !== network)
       : [...wallet.acceptedNetworks, network];
-    savePatch({ acceptedNetworks: next });
+    void savePatch({ acceptedNetworks: next });
   }
 
   return (
     <div className="space-y-6">
-      {/* Public Tip Link & Wallet Addresses */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      {/* Streamer Profile & Avatar Management */}
+      <section className="rounded-xl border border-slate-800 bg-[#121824] p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800">
+          <div>
+            <h2 className="text-base font-semibold text-white">
+              Perfil do Streamer (Exibido na Página de Doação)
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Personalize seu nickname e foto de perfil visíveis para os viewers em /tip.
+            </p>
+          </div>
+          {savedFeedback && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+              <Check className="w-4 h-4" />
+              {savedFeedback}
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveProfile} className="mt-5 flex flex-col md:flex-row items-start md:items-end gap-5">
+          <div className="flex items-center gap-4 shrink-0">
+            <img
+              src={avatarUrlDraft || wallet.streamerAvatarUrl}
+              alt={streamerNameDraft || wallet.streamerName}
+              referrerPolicy="no-referrer"
+              className="w-20 h-20 rounded-full object-cover border border-emerald-500/40 bg-slate-900"
+            />
+            <div className="space-y-2">
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1A2234] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-100 cursor-pointer transition-colors">
+                <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                Trocar Foto de Perfil
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleAvatarUpload}
+                  className="hidden"
+                />
+              </label>
+              <p className="text-[11px] text-slate-500">PNG, JPG ou WEBP até 2 MB</p>
+            </div>
+          </div>
+
+          <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="streamer-nickname" className="block text-xs font-medium text-slate-400 mb-1.5">
+                Nickname do Streamer
+              </label>
+              <input
+                id="streamer-nickname"
+                type="text"
+                value={streamerNameDraft}
+                onChange={(e) => setStreamerNameDraft(e.target.value)}
+                className="w-full rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="streamer-avatar-url" className="block text-xs font-medium text-slate-400 mb-1.5">
+                Ou URL da foto (https://...)
+              </label>
+              <input
+                id="streamer-avatar-url"
+                type="text"
+                value={avatarUrlDraft.startsWith('data:') ? '' : avatarUrlDraft}
+                onChange={(e) => setAvatarUrlDraft(e.target.value)}
+                placeholder="https://..."
+                className="w-full rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+          >
+            Salvar Perfil
+          </button>
+        </form>
+        {avatarError && <p className="mt-2 text-xs text-rose-400">{avatarError}</p>}
+      </section>
+
+      {/* Receiving Wallets (Crypto) & Pix Configuration */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#121824] p-6 space-y-5">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold text-white">
-                Carteiras de Recebimento em Stablecoins
+                Recebimento via Pix & Carteiras Cripto
               </h2>
               <p className="mt-0.5 text-xs text-slate-400">
-                Os pagamentos vão direto para sua carteira sem custódia de terceiros.
+                Informe seus endereços reais de carteira e sua chave Pix. Nenhuma carteira de exemplo é preenchida automaticamente.
               </p>
             </div>
             <button
@@ -89,23 +260,93 @@ export function WalletView({
             </button>
           </div>
 
-          <div className="space-y-3">
+          <form onSubmit={handleSaveReceivingAccounts} className="space-y-4">
+            {/* Pix Section */}
+            <div className="p-4 rounded-xl bg-[#0E1420] border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-white">
+                  <QrCode className="w-4 h-4 text-teal-400" />
+                  Configuração Pix (BRL)
+                </span>
+                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={wallet.pixEnabled}
+                    onChange={(e) => savePatch({ pixEnabled: e.target.checked })}
+                    className="w-4 h-4 accent-emerald-500"
+                  />
+                  Aceitar Pix
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="pix-key-type" className="block text-xs text-slate-400 mb-1">
+                    Tipo de Chave
+                  </label>
+                  <select
+                    id="pix-key-type"
+                    value={wallet.pixKeyType}
+                    onChange={(e) => savePatch({ pixKeyType: e.target.value as PixKeyType })}
+                    className="w-full rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                  >
+                    {PIX_TYPES.map((pt) => (
+                      <option key={pt.value} value={pt.value}>
+                        {pt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="pix-key-input" className="block text-xs text-slate-400 mb-1">
+                    Sua Chave Pix
+                  </label>
+                  <input
+                    id="pix-key-input"
+                    type="text"
+                    value={pixKeyDraft}
+                    onChange={(e) => setPixKeyDraft(e.target.value)}
+                    placeholder="Cole sua chave Pix real (e-mail, CPF, telefone ou aleatória)"
+                    className="w-full rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="pix-city-input" className="block text-xs text-slate-400 mb-1">
+                  Cidade do recebedor (para Pix Copia e Cola)
+                </label>
+                <input
+                  id="pix-city-input"
+                  type="text"
+                  value={pixCityDraft}
+                  onChange={(e) => setPixCityDraft(e.target.value)}
+                  placeholder="SAO PAULO"
+                  className="w-full sm:w-64 rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            {/* Crypto Wallets */}
             <div>
               <label htmlFor="evm-wallet-input" className="block text-xs font-medium text-slate-400 mb-1">
-                Endereço EVM (Base · Polygon · Arbitrum)
+                Sua Carteira EVM (Base · Polygon · Arbitrum)
               </label>
               <div className="flex gap-2">
                 <input
                   id="evm-wallet-input"
                   type="text"
-                  value={wallet.evmAddress}
-                  onChange={(e) => savePatch({ evmAddress: e.target.value })}
+                  value={evmDraft}
+                  onChange={(e) => setEvmDraft(e.target.value)}
+                  placeholder="Cole seu endereço 0x... (vazio até você configurar)"
                   className="flex-1 rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="button"
-                  onClick={() => copyValue('evm', wallet.evmAddress)}
-                  className="px-3 py-2 rounded-lg bg-[#1A2234] border border-slate-700 text-xs text-slate-200 hover:bg-slate-800"
+                  disabled={!evmDraft}
+                  onClick={() => copyValue('evm', evmDraft)}
+                  className="px-3 py-2 rounded-lg bg-[#1A2234] border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
                   aria-label="Copiar endereço EVM"
                 >
                   {copiedKey === 'evm' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
@@ -115,20 +356,22 @@ export function WalletView({
 
             <div>
               <label htmlFor="sol-wallet-input" className="block text-xs font-medium text-slate-400 mb-1">
-                Endereço Solana (SPL USDC / USDT)
+                Sua Carteira Solana (SPL USDC / USDT)
               </label>
               <div className="flex gap-2">
                 <input
                   id="sol-wallet-input"
                   type="text"
-                  value={wallet.solanaAddress}
-                  onChange={(e) => savePatch({ solanaAddress: e.target.value })}
+                  value={solanaDraft}
+                  onChange={(e) => setSolanaDraft(e.target.value)}
+                  placeholder="Cole seu endereço Solana... (vazio até você configurar)"
                   className="flex-1 rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="button"
-                  onClick={() => copyValue('sol', wallet.solanaAddress)}
-                  className="px-3 py-2 rounded-lg bg-[#1A2234] border border-slate-700 text-xs text-slate-200 hover:bg-slate-800"
+                  disabled={!solanaDraft}
+                  onClick={() => copyValue('sol', solanaDraft)}
+                  className="px-3 py-2 rounded-lg bg-[#1A2234] border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
                   aria-label="Copiar endereço Solana"
                 >
                   {copiedKey === 'sol' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
@@ -136,27 +379,37 @@ export function WalletView({
               </div>
             </div>
 
-            <div>
-              <label htmlFor="public-tip-url" className="block text-xs font-medium text-slate-400 mb-1">
-                Link público para divulgar no chat (!pix / !carteira)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="public-tip-url"
-                  type="text"
-                  readOnly
-                  value={publicTipUrl}
-                  className="flex-1 rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs font-mono text-emerald-300 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => copyValue('tip', publicTipUrl)}
-                  className="px-3 py-2 rounded-lg bg-[#1A2234] border border-slate-700 text-xs text-slate-200 hover:bg-slate-800"
-                  aria-label="Copiar link público de doação"
-                >
-                  {copiedKey === 'tip' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                </button>
-              </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold"
+              >
+                Salvar Carteiras e Chave Pix
+              </button>
+            </div>
+          </form>
+
+          <div className="pt-3 border-t border-slate-800">
+            <label htmlFor="public-tip-url" className="block text-xs font-medium text-slate-400 mb-1">
+              Link público para viewers (!pix / !carteira)
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="public-tip-url"
+                type="text"
+                readOnly
+                value={publicTipUrl}
+                className="flex-1 rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs font-mono text-emerald-300 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => copyValue('tip', publicTipUrl)}
+                className="px-3 py-2 rounded-lg bg-[#1A2234] border border-slate-700 text-xs text-slate-200 hover:bg-slate-800"
+                aria-label="Copiar link público de doação"
+              >
+                {copiedKey === 'tip' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+              </button>
             </div>
           </div>
         </section>
@@ -225,7 +478,9 @@ export function WalletView({
                 min={0.5}
                 step={0.5}
                 value={wallet.minDonationUsd}
-                onChange={(e) => savePatch({ minDonationUsd: Math.max(0.5, Number(e.target.value)) })}
+                onChange={(e) =>
+                  savePatch({ minDonationUsd: Math.max(0.5, Number(e.target.value)) })
+                }
                 className="w-24 rounded-md bg-[#0B0F17] border border-slate-700 px-2.5 py-1.5 font-mono text-right text-slate-100"
               />
             </label>
@@ -257,7 +512,7 @@ export function WalletView({
       <section className="rounded-xl border border-slate-800 bg-[#121824] overflow-hidden">
         <div className="p-5 border-b border-slate-800">
           <h2 className="text-base font-semibold text-white">
-            Histórico de Pagamentos em Stablecoins
+            Histórico de Pagamentos (Pix & Stablecoins)
           </h2>
         </div>
 
@@ -266,26 +521,37 @@ export function WalletView({
             <thead className="bg-[#0E1420] text-xs text-slate-400 border-b border-slate-800">
               <tr>
                 <th className="py-3 px-5 font-medium">Apoiador</th>
-                <th className="py-3 px-4 font-medium">Rede</th>
-                <th className="py-3 px-4 font-medium">Tx Hash</th>
-                <th className="py-3 px-4 font-medium text-right">Valor Token</th>
+                <th className="py-3 px-4 font-medium">Método</th>
+                <th className="py-3 px-4 font-medium">Referência / Tx</th>
+                <th className="py-3 px-4 font-medium text-right">Valor</th>
                 <th className="py-3 px-4 font-medium text-right">Equiv. BRL</th>
                 <th className="py-3 px-5 font-medium text-right">Moderação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {cryptoDonations.map((tx) => (
+              {allDonations.map((tx) => (
                 <tr key={tx.id} className="hover:bg-[#161E2E]/60 transition-colors">
                   <td className="py-3 px-5 font-medium text-white">{tx.senderName}</td>
-                  <td className="py-3 px-4 text-slate-300">{tx.network ?? 'Base'}</td>
+                  <td className="py-3 px-4">
+                    <div className="flex items-center gap-2 text-xs text-slate-300">
+                      <PlatformLabel platform={tx.paymentMethod === 'pix' ? 'pix' : 'crypto'} />
+                      {tx.network && <span>· {tx.network}</span>}
+                    </div>
+                  </td>
                   <td className="py-3 px-4 font-mono text-xs text-slate-400">
-                    {tx.txHash ? `${tx.txHash.slice(0, 12)}...${tx.txHash.slice(-6)}` : '-'}
+                    {tx.txHash
+                      ? `${tx.txHash.slice(0, 12)}...${tx.txHash.slice(-6)}`
+                      : tx.pixEndToEndId
+                        ? `${tx.pixEndToEndId.slice(0, 12)}...`
+                        : 'Pix'}
                   </td>
                   <td className="py-3 px-4 font-mono text-right text-emerald-400 font-semibold">
-                    {tx.amountToken} {tx.stablecoin}
+                    {tx.paymentMethod === 'pix'
+                      ? `R$ ${(tx.amountBrl ?? 0).toFixed(2)}`
+                      : `${tx.amountToken} ${tx.stablecoin}`}
                   </td>
                   <td className="py-3 px-4 font-mono text-right text-slate-300">
-                    R$ {convertUsdToBrl(tx.amountUsd ?? 0).toFixed(2)}
+                    R$ {(tx.amountBrl ?? convertUsdToBrl(tx.amountUsd ?? 0)).toFixed(2)}
                   </td>
                   <td className="py-3 px-5 text-right text-xs">
                     <span

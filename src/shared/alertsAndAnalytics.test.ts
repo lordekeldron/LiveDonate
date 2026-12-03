@@ -3,20 +3,26 @@ import assert from 'node:assert/strict';
 import {
   computeMonthlyGrowthSummary,
   computePlatformTotals,
+  convertBrlToUsd,
   convertStablecoinToUsd,
   formatAlertHeadline,
   formatMonthlyReportsCsv,
+  generatePixPayload,
   validateDonationPayload,
 } from './alertsAndAnalytics.ts';
 import type { AlertRuleConfig, MonthlyReportRow, PlatformStats, WalletConfig } from './types.ts';
 
 const wallet: WalletConfig = {
-  streamerName: 'BrunoLive',
+  streamerName: 'MaitoManTV',
   streamerAvatarUrl: '/src/assets/images/streamer_avatar_1796140414811.jpg',
-  evmAddress: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
-  solanaAddress: '8xKp9Q3mV2tYwL4nZr1J6cBdE9aH5uF2wT7vM3kP9sQx',
+  evmAddress: '',
+  solanaAddress: '',
   acceptedCoins: ['USDC', 'USDT', 'DAI', 'BRLA'],
   acceptedNetworks: ['Base', 'Polygon', 'Arbitrum', 'Solana'],
+  pixEnabled: true,
+  pixKey: 'maitomantv@pix.local',
+  pixKeyType: 'email',
+  pixMerchantCity: 'SAO PAULO',
   minDonationUsd: 1,
   autoApproveDonations: false,
   autoApproveVoiceNotes: false,
@@ -25,15 +31,17 @@ const wallet: WalletConfig = {
   streamlabsOverlayToken: 'cl_live_8921a',
 };
 
-test('convertStablecoinToUsd converts USD pegs and BRLA accurately', () => {
+test('convertStablecoinToUsd and convertBrlToUsd convert accurately', () => {
   assert.equal(convertStablecoinToUsd('USDC', 15), 15);
   assert.equal(convertStablecoinToUsd('BRLA', 100), 17.5);
   assert.equal(convertStablecoinToUsd('USDT', -5), 0);
+  assert.equal(convertBrlToUsd(57.2), 10);
 });
 
-test('validateDonationPayload validates minimum amount, sender name, and voice/message', () => {
-  const valid = validateDonationPayload(
+test('validateDonationPayload validates crypto and pix donations', () => {
+  const validCrypto = validateDonationPayload(
     {
+      paymentMethod: 'crypto',
       senderName: 'Gabriel_XP',
       message: 'Bora bater a meta hoje!',
       stablecoin: 'USDC',
@@ -42,24 +50,38 @@ test('validateDonationPayload validates minimum amount, sender name, and voice/m
     },
     wallet,
   );
-  assert.equal(valid.valid, true);
-  assert.equal(valid.amountUsd, 5);
+  assert.equal(validCrypto.valid, true);
+  assert.equal(validCrypto.amountUsd, 5);
 
-  const belowMin = validateDonationPayload(
+  const validPix = validateDonationPayload(
     {
-      senderName: 'Gabriel_XP',
-      message: 'Teste',
-      stablecoin: 'USDC',
-      amountToken: 0.5,
-      network: 'Polygon',
+      paymentMethod: 'pix',
+      senderName: 'AnaPix',
+      message: 'Mandando um Pix para fortalecer!',
+      amountBrl: 20,
     },
     wallet,
   );
-  assert.equal(belowMin.valid, false);
-  assert.ok(belowMin.errors[0].includes('mínimo'));
+  assert.equal(validPix.valid, true);
+  assert.equal(validPix.paymentMethod, 'pix');
+  assert.equal(validPix.amountBrl, 20);
+  assert.ok(validPix.amountUsd >= 3);
+
+  const belowMinPix = validateDonationPayload(
+    {
+      paymentMethod: 'pix',
+      senderName: 'AnaPix',
+      message: 'Teste',
+      amountBrl: 1,
+    },
+    wallet,
+  );
+  assert.equal(belowMinPix.valid, false);
+  assert.ok(belowMinPix.errors[0].includes('Pix'));
 
   const voiceOnly = validateDonationPayload(
     {
+      paymentMethod: 'crypto',
       senderName: 'Gabriel_XP',
       message: '',
       stablecoin: 'BRLA',
@@ -70,6 +92,21 @@ test('validateDonationPayload validates minimum amount, sender name, and voice/m
     wallet,
   );
   assert.equal(voiceOnly.valid, true);
+});
+
+test('generatePixPayload produces valid EMVCo BR Code with CRC16', () => {
+  const payload = generatePixPayload({
+    pixKey: 'maitomantv@pix.local',
+    merchantName: 'MaitoManTV',
+    merchantCity: 'Sao Paulo',
+    amountBrl: 15.5,
+    txid: 'MAITO123',
+  });
+  assert.ok(payload.startsWith('000201'));
+  assert.ok(payload.includes('br.gov.bcb.pix'));
+  assert.ok(payload.includes('540515.50'));
+  assert.ok(payload.includes('6304'));
+  assert.equal(generatePixPayload({ pixKey: '', merchantName: 'MaitoManTV' }), '');
 });
 
 test('formatAlertHeadline replaces dynamic placeholders', () => {
@@ -158,6 +195,6 @@ test('computePlatformTotals, computeMonthlyGrowthSummary, and CSV export produce
   const csv = formatMonthlyReportsCsv(reports);
   const lines = csv.split('\n');
   assert.equal(lines.length, 3);
-  assert.ok(lines[0].includes('Receita Stablecoins (USD)'));
+  assert.ok(lines[0].includes('Receita Total (USD)'));
   assert.ok(lines[2].includes('Nov/2026,11500,5000,7500,410,1800.00'));
 });

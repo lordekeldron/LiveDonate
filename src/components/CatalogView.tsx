@@ -258,6 +258,7 @@ export function CatalogView({
                 aria-label="Efeito sonoro do meme"
                 className="rounded-lg bg-[#0B0F17] border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
               >
+                <option value="ca-ching">Ca-ching (Donate SFX)</option>
                 <option value="airhorn">Buzina de Festa</option>
                 <option value="cash-register">Caixa Registradora</option>
                 <option value="bruh-bass">Grave Impacto</option>

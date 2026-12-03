@@ -1,10 +1,14 @@
 import type { SoundPreset } from '../shared/types.ts';
 
+export const CA_CHING_SFX_URL = '/assets/aistudio/Ca-ching_SFX_e5aa1144.m4a';
+
 let sharedAudioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
   if (!sharedAudioCtx) {
     sharedAudioCtx = new AudioCtx();
@@ -41,7 +45,58 @@ function playTone(
   osc.stop(now + duration + 0.02);
 }
 
+function playCashRegisterFallback(ctx: AudioContext) {
+  playTone(ctx, 1244.5, 0, 0.08, 'triangle', 0.14);
+  playTone(ctx, 1864.6, 0.07, 0.12, 'triangle', 0.16);
+  playTone(ctx, 2489.0, 0.15, 0.3, 'sine', 0.14);
+}
+
+export async function playAudioFile(url: string, waitForEnd = false): Promise<boolean> {
+  if (typeof Audio === 'undefined') return false;
+  try {
+    const audio = new Audio(url);
+    audio.volume = 0.95;
+    if (!waitForEnd) {
+      await audio.play();
+      return true;
+    }
+    return await new Promise<boolean>((resolve) => {
+      let settled = false;
+      const done = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      };
+      const fallbackTimer = window.setTimeout(() => done(true), 1200);
+      audio.onended = () => {
+        window.clearTimeout(fallbackTimer);
+        done(true);
+      };
+      audio.onerror = () => {
+        window.clearTimeout(fallbackTimer);
+        done(false);
+      };
+      audio.play().catch(() => {
+        window.clearTimeout(fallbackTimer);
+        done(false);
+      });
+    });
+  } catch {
+    return false;
+  }
+}
+
 export function playPresetSound(preset: SoundPreset): void {
+  if (preset === 'ca-ching') {
+    void playAudioFile(CA_CHING_SFX_URL).then((ok) => {
+      if (!ok) {
+        const ctx = getAudioContext();
+        if (ctx) playCashRegisterFallback(ctx);
+      }
+    });
+    return;
+  }
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -51,9 +106,7 @@ export function playPresetSound(preset: SoundPreset): void {
       playTone(ctx, 1318.51, 0.09, 0.35, 'triangle', 0.16);
       break;
     case 'cash-register':
-      playTone(ctx, 1244.5, 0, 0.08, 'triangle', 0.14);
-      playTone(ctx, 1864.6, 0.07, 0.12, 'triangle', 0.16);
-      playTone(ctx, 2489.0, 0.15, 0.3, 'sine', 0.14);
+      playCashRegisterFallback(ctx);
       break;
     case 'airhorn':
       playTone(ctx, 415, 0, 0.14, 'sawtooth', 0.12);
@@ -78,16 +131,28 @@ export function playPresetSound(preset: SoundPreset): void {
 export async function playAlertAudio(
   preset: SoundPreset,
   audioDataUrl?: string,
+  options?: { isDonation?: boolean },
 ): Promise<void> {
-  if (audioDataUrl && typeof Audio !== 'undefined') {
-    try {
-      const audio = new Audio(audioDataUrl);
-      audio.volume = 0.9;
-      await audio.play();
-      return;
-    } catch {
-      // Fallback to preset chime if autoplay blocked or invalid blob
+  if (options?.isDonation) {
+    const hasSecondaryAudio = Boolean(audioDataUrl) || preset !== 'ca-ching';
+    const played = await playAudioFile(CA_CHING_SFX_URL, hasSecondaryAudio);
+    if (!played) {
+      const ctx = getAudioContext();
+      if (ctx) playCashRegisterFallback(ctx);
     }
+    if (audioDataUrl) {
+      await playAudioFile(audioDataUrl);
+      return;
+    }
+    if (preset !== 'ca-ching') {
+      playPresetSound(preset);
+    }
+    return;
+  }
+
+  if (audioDataUrl) {
+    const played = await playAudioFile(audioDataUrl);
+    if (played) return;
   }
   playPresetSound(preset);
 }

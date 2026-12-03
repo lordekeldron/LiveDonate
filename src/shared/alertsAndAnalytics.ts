@@ -2,6 +2,7 @@ import type {
   AlertEventType,
   AlertRuleConfig,
   MonthlyReportRow,
+  PaymentMethod,
   PlatformStats,
   Stablecoin,
   WalletConfig,
@@ -26,29 +27,76 @@ export function convertUsdToBrl(usd: number): number {
   return Number((usd * USD_TO_BRL_RATE).toFixed(2));
 }
 
+export function convertBrlToUsd(brl: number): number {
+  if (!Number.isFinite(brl) || brl <= 0) return 0;
+  return Number((brl / USD_TO_BRL_RATE).toFixed(2));
+}
+
 export interface DonationValidationInput {
+  paymentMethod?: PaymentMethod;
   senderName: string;
   message: string;
-  stablecoin: Stablecoin;
-  amountToken: number;
-  network: string;
+  stablecoin?: Stablecoin;
+  amountToken?: number;
+  amountBrl?: number;
+  network?: string;
   hasVoiceAudio?: boolean;
 }
 
 export interface DonationValidationResult {
   valid: boolean;
+  paymentMethod: PaymentMethod;
   amountUsd: number;
+  amountBrl: number;
   errors: string[];
 }
 
 export function validateDonationPayload(
   input: DonationValidationInput,
-  wallet: WalletConfig,
+  wallet: Pick<
+    WalletConfig,
+    'acceptedCoins' | 'minDonationUsd' | 'pixEnabled'
+  >,
 ): DonationValidationResult {
   const errors: string[] = [];
+  const paymentMethod: PaymentMethod = input.paymentMethod === 'pix' ? 'pix' : 'crypto';
   const sender = input.senderName.trim();
   const msg = input.message.trim();
-  const amountUsd = convertStablecoinToUsd(input.stablecoin, input.amountToken);
+
+  let amountUsd = 0;
+  let amountBrl = 0;
+
+  if (paymentMethod === 'pix') {
+    amountBrl = Number((input.amountBrl ?? 0).toFixed(2));
+    amountUsd = convertBrlToUsd(amountBrl);
+
+    if (!wallet.pixEnabled) {
+      errors.push('Doações via Pix estão desativadas pelo streamer no momento.');
+    }
+    if (!Number.isFinite(amountBrl) || amountBrl <= 0) {
+      errors.push('Informe um valor em Reais (R$) maior que zero.');
+    } else if (amountUsd < wallet.minDonationUsd) {
+      errors.push(
+        `Valor mínimo para alerta Pix é R$ ${convertUsdToBrl(wallet.minDonationUsd).toFixed(2)} (~$${wallet.minDonationUsd.toFixed(2)} USD).`,
+      );
+    }
+  } else {
+    const coin = input.stablecoin ?? 'USDC';
+    const tokenAmt = Number(input.amountToken ?? 0);
+    amountUsd = convertStablecoinToUsd(coin, tokenAmt);
+    amountBrl = convertUsdToBrl(amountUsd);
+
+    if (!wallet.acceptedCoins.includes(coin)) {
+      errors.push(`A stablecoin ${coin} não está habilitada pelo streamer.`);
+    }
+    if (!Number.isFinite(tokenAmt) || tokenAmt <= 0) {
+      errors.push('Informe um valor válido maior que zero.');
+    } else if (amountUsd < wallet.minDonationUsd) {
+      errors.push(
+        `Valor mínimo para alerta é $${wallet.minDonationUsd.toFixed(2)} USD (~R$ ${convertUsdToBrl(wallet.minDonationUsd).toFixed(2)}).`,
+      );
+    }
+  }
 
   if (sender.length < 2 || sender.length > 32) {
     errors.push('O nome do apoiador deve ter entre 2 e 32 caracteres.');
@@ -59,22 +107,84 @@ export function validateDonationPayload(
   if (msg.length > 220) {
     errors.push('A mensagem não pode ultrapassar 220 caracteres.');
   }
-  if (!wallet.acceptedCoins.includes(input.stablecoin)) {
-    errors.push(`A stablecoin ${input.stablecoin} não está habilitada pelo streamer.`);
-  }
-  if (!Number.isFinite(input.amountToken) || input.amountToken <= 0) {
-    errors.push('Informe um valor válido maior que zero.');
-  } else if (amountUsd < wallet.minDonationUsd) {
-    errors.push(
-      `Valor mínimo para alerta é $${wallet.minDonationUsd.toFixed(2)} USD (~R$ ${convertUsdToBrl(wallet.minDonationUsd).toFixed(2)}).`,
-    );
-  }
 
   return {
     valid: errors.length === 0,
+    paymentMethod,
     amountUsd,
+    amountBrl,
     errors,
   };
+}
+
+function tlv(id: string, value: string): string {
+  const len = String(value.length).padStart(2, '0');
+  return `${id}${len}${value}`;
+}
+
+function crc16Ccitt(payload: string): string {
+  let crc = 0xffff;
+  for (let i = 0; i < payload.length; i++) {
+    crc ^= payload.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) {
+      if ((crc & 0x8000) !== 0) {
+        crc = ((crc << 1) ^ 0x1021) & 0xffff;
+      } else {
+        crc = (crc << 1) & 0xffff;
+      }
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+export function generatePixPayload(params: {
+  pixKey: string;
+  merchantName: string;
+  merchantCity?: string;
+  amountBrl?: number;
+  txid?: string;
+}): string {
+  const key = params.pixKey.trim();
+  if (!key) return '';
+
+  const cleanName = params.merchantName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9 ]/g, '')
+    .trim()
+    .slice(0, 25) || 'MaitoManTV';
+
+  const cleanCity = (params.merchantCity || 'SAO PAULO')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9 ]/g, '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 15) || 'SAO PAULO';
+
+  const cleanTxid = (params.txid || 'CRIPTOLIVE')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .slice(0, 25) || 'CRIPTOLIVE';
+
+  const merchantAccountInfo = tlv('00', 'br.gov.bcb.pix') + tlv('01', key);
+  const amountBlock =
+    params.amountBrl && params.amountBrl > 0
+      ? tlv('54', params.amountBrl.toFixed(2))
+      : '';
+
+  const base =
+    tlv('00', '01') +
+    tlv('26', merchantAccountInfo) +
+    tlv('52', '0000') +
+    tlv('53', '986') +
+    amountBlock +
+    tlv('58', 'BR') +
+    tlv('59', cleanName) +
+    tlv('60', cleanCity) +
+    tlv('62', tlv('05', cleanTxid)) +
+    '6304';
+
+  return base + crc16Ccitt(base);
 }
 
 export function formatAlertHeadline(
@@ -205,7 +315,7 @@ export function formatMonthlyReportsCsv(reports: MonthlyReportRow[]): string {
     'Seguidores Kick',
     'Inscritos YouTube',
     'Total Novos Subs',
-    'Receita Stablecoins (USD)',
+    'Receita Total (USD)',
     'USDC (USD)',
     'USDT (USD)',
     'DAI (USD)',

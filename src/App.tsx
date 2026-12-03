@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ShieldCheck,
   MessageSquare,
@@ -7,6 +7,7 @@ import {
   Wallet,
   BarChart3,
   ExternalLink,
+  LogOut,
   Menu,
   X,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ import { WalletView } from './components/WalletView.tsx';
 import { AnalyticsView } from './components/AnalyticsView.tsx';
 import { OverlayStage } from './components/OverlayStage.tsx';
 import { ViewerTipPage } from './components/ViewerTipPage.tsx';
+import { StreamerAuthGate } from './components/StreamerAuthGate.tsx';
 
 type DashboardTab =
   | 'moderation'
@@ -40,32 +42,118 @@ type DashboardTab =
   | 'wallet'
   | 'analytics';
 
+interface AuthStatusState {
+  checked: boolean;
+  authenticated: boolean;
+  needsSetup: boolean;
+  streamerName: string;
+  streamerAvatarUrl: string;
+}
+
 const NAV_ITEMS: { id: DashboardTab; label: string; icon: typeof ShieldCheck }[] = [
   { id: 'moderation', label: 'Moderação ao Vivo', icon: ShieldCheck },
   { id: 'chat', label: 'Chat & Bot', icon: MessageSquare },
   { id: 'alerts', label: 'Alertas StreamLabs', icon: Tv },
   { id: 'catalog', label: 'Memes, Áudios & GIFs', icon: Sparkles },
-  { id: 'wallet', label: 'Carteira Stablecoin', icon: Wallet },
+  { id: 'wallet', label: 'Carteira & Pix', icon: Wallet },
   { id: 'analytics', label: 'Relatórios Mensais', icon: BarChart3 },
 ];
 
+function parseLocationRoute(): {
+  route: 'dashboard' | 'tip' | 'overlay';
+  overlayToken?: string;
+  isOverlayPreview: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return { route: 'dashboard', isOverlayPreview: false };
+  }
+  const pathname = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  const route =
+    pathname === '/overlay' ? 'overlay' : pathname === '/tip' ? 'tip' : 'dashboard';
+  const overlayToken = params.get('token') ?? undefined;
+  const isOverlayPreview = params.get('preview') === '1';
+  return { route, overlayToken, isOverlayPreview };
+}
+
 export default function App() {
-  const { state, connected, activeOverlayAlert, dismissOverlayAlert } = useRealtimeStore();
+  const initialLoc = parseLocationRoute();
 
-  const initialPath = typeof window !== 'undefined' ? window.location.pathname : '/';
-  const initialSearch = typeof window !== 'undefined' ? window.location.search : '';
+  const [route, setRoute] = useState<'dashboard' | 'tip' | 'overlay'>(initialLoc.route);
+  const [overlayToken, setOverlayToken] = useState<string | undefined>(initialLoc.overlayToken);
+  const [isOverlayPreview, setIsOverlayPreview] = useState<boolean>(initialLoc.isOverlayPreview);
 
-  const [route, setRoute] = useState<'dashboard' | 'tip' | 'overlay'>(
-    initialPath === '/overlay'
-      ? 'overlay'
-      : initialPath === '/tip'
-        ? 'tip'
-        : 'dashboard',
-  );
   const [activeTab, setActiveTab] = useState<DashboardTab>('moderation');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const isOverlayPreview = initialSearch.includes('preview=1');
+  // Streamer auth token stays strictly in React memory (never persisted to browser storage)
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatusState>({
+    checked: false,
+    authenticated: false,
+    needsSetup: false,
+    streamerName: 'MaitoManTV',
+    streamerAvatarUrl:
+      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=240&q=80',
+  });
+
+  useEffect(() => {
+    function handlePopState() {
+      const next = parseLocationRoute();
+      setRoute(next.route);
+      setOverlayToken(next.overlayToken);
+      setIsOverlayPreview(next.isOverlayPreview);
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const refreshAuthStatus = useCallback(
+    async (tokenOverride?: string | null) => {
+      const activeToken = tokenOverride !== undefined ? tokenOverride : authToken;
+      try {
+        const res = await fetch('/api/auth/status', {
+          headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            authenticated: boolean;
+            needsSetup: boolean;
+            streamerName: string;
+            streamerAvatarUrl: string;
+          };
+          setAuthStatus({
+            checked: true,
+            authenticated: data.authenticated,
+            needsSetup: data.needsSetup,
+            streamerName: data.streamerName,
+            streamerAvatarUrl: data.streamerAvatarUrl,
+          });
+          if (!data.authenticated && activeToken) {
+            setAuthToken(null);
+          }
+          return;
+        }
+      } catch (err) {
+        console.error('Failed to check auth status:', err);
+      }
+      setAuthStatus((prev) => ({ ...prev, checked: true, authenticated: false }));
+    },
+    [authToken],
+  );
+
+  useEffect(() => {
+    if (route === 'dashboard') {
+      void refreshAuthStatus();
+    }
+  }, [route, refreshAuthStatus]);
+
+  const storeMode = route === 'overlay' ? 'overlay' : route === 'tip' ? 'tip' : 'streamer';
+  const { state, connected, activeOverlayAlert, dismissOverlayAlert } = useRealtimeStore({
+    mode: storeMode,
+    authToken: authStatus.authenticated ? authToken : null,
+    overlayToken,
+  });
 
   function navigateTo(nextRoute: 'dashboard' | 'tip' | 'overlay') {
     setRoute(nextRoute);
@@ -87,21 +175,61 @@ export default function App() {
     );
   }
 
-  // Dedicated Viewer Donation Page (/tip)
+  // Dedicated Viewer Donation Page (/tip) — strictly isolated from dashboard
   if (route === 'tip') {
+    return <ViewerTipPage />;
+  }
+
+  // Protected Streamer Dashboard Gate
+  if (!authStatus.checked) {
     return (
-      <ViewerTipPage
-        wallet={state.wallet}
-        memes={state.memes}
-        gifs={state.gifs}
-        onBackToDashboard={() => navigateTo('dashboard')}
+      <div className="min-h-screen bg-[#0B0F17] text-slate-300 flex items-center justify-center text-sm">
+        Verificando acesso do streamer...
+      </div>
+    );
+  }
+
+  if (!authStatus.authenticated || !authToken) {
+    return (
+      <StreamerAuthGate
+        needsSetup={authStatus.needsSetup}
+        streamerName={authStatus.streamerName}
+        streamerAvatarUrl={authStatus.streamerAvatarUrl}
+        onAuthenticated={(token) => {
+          setAuthToken(token);
+          setAuthStatus((prev) => ({ ...prev, checked: true, authenticated: true, needsSetup: false }));
+        }}
+        onOpenPublicTip={() => navigateTo('tip')}
       />
     );
   }
 
+  async function authFetch(url: string, init: RequestInit = {}) {
+    const headers = new Headers(init.headers);
+    if (authToken) {
+      headers.set('Authorization', `Bearer ${authToken}`);
+    }
+    const res = await fetch(url, { ...init, headers });
+    if (res.status === 401) {
+      setAuthToken(null);
+      setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+    }
+    return res;
+  }
+
+  async function handleLogout() {
+    try {
+      await authFetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setAuthToken(null);
+      setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+      void refreshAuthStatus(null);
+    }
+  }
+
   // API mutation helpers
   async function handleModerateAction(id: string, action: 'approve' | 'reject' | 'replay') {
-    await fetch(`/api/moderation/${id}/action`, {
+    await authFetch(`/api/moderation/${id}/action`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action }),
@@ -109,7 +237,7 @@ export default function App() {
   }
 
   async function handleTriggerTestEvent(type: AlertEventType, platform: Platform) {
-    await fetch('/api/events/trigger', {
+    await authFetch('/api/events/trigger', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type, platform }),
@@ -122,7 +250,7 @@ export default function App() {
     role: ChatRole;
     message: string;
   }) {
-    const res = await fetch('/api/chat/send', {
+    const res = await authFetch('/api/chat/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -131,7 +259,7 @@ export default function App() {
   }
 
   async function handleModerateChat(id: string, action: 'delete' | 'timeout') {
-    await fetch(`/api/chat/${id}/moderate`, {
+    await authFetch(`/api/chat/${id}/moderate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action }),
@@ -139,7 +267,7 @@ export default function App() {
   }
 
   async function handleUpdateSpamFilter(config: SpamFilterConfig) {
-    await fetch('/api/config/filters', {
+    await authFetch('/api/config/filters', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
@@ -147,7 +275,7 @@ export default function App() {
   }
 
   async function handleUpdateChannels(channels: PlatformChannelConfig) {
-    await fetch('/api/config/channels', {
+    await authFetch('/api/config/channels', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(channels),
@@ -155,7 +283,7 @@ export default function App() {
   }
 
   async function handleCreateCommand(cmd: Omit<BotCommand, 'id' | 'usageCount'>) {
-    const res = await fetch('/api/commands', {
+    const res = await authFetch('/api/commands', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(cmd),
@@ -168,7 +296,7 @@ export default function App() {
   }
 
   async function handleToggleCommand(cmd: BotCommand) {
-    await fetch(`/api/commands/${cmd.id}`, {
+    await authFetch(`/api/commands/${cmd.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: !cmd.enabled }),
@@ -176,11 +304,11 @@ export default function App() {
   }
 
   async function handleDeleteCommand(id: string) {
-    await fetch(`/api/commands/${id}`, { method: 'DELETE' });
+    await authFetch(`/api/commands/${id}`, { method: 'DELETE' });
   }
 
   async function handleUpdateAlertRules(rules: Record<AlertEventType, AlertRuleConfig>) {
-    await fetch('/api/config/alerts', {
+    await authFetch('/api/config/alerts', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(rules),
@@ -188,7 +316,7 @@ export default function App() {
   }
 
   async function handleUpdateWallet(wallet: WalletConfig) {
-    await fetch('/api/config/wallet', {
+    await authFetch('/api/config/wallet', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(wallet),
@@ -196,7 +324,7 @@ export default function App() {
   }
 
   async function handleAddMeme(meme: Omit<MemeItem, 'id' | 'usageCount'>) {
-    const res = await fetch('/api/catalog/memes', {
+    const res = await authFetch('/api/catalog/memes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(meme),
@@ -209,7 +337,7 @@ export default function App() {
   }
 
   async function handleToggleMeme(meme: MemeItem) {
-    await fetch(`/api/catalog/memes/${meme.id}`, {
+    await authFetch(`/api/catalog/memes/${meme.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: !meme.enabled }),
@@ -217,11 +345,11 @@ export default function App() {
   }
 
   async function handleDeleteMeme(id: string) {
-    await fetch(`/api/catalog/memes/${id}`, { method: 'DELETE' });
+    await authFetch(`/api/catalog/memes/${id}`, { method: 'DELETE' });
   }
 
   async function handleAddGif(gif: Omit<AnimatedGifItem, 'id' | 'usageCount'>) {
-    const res = await fetch('/api/catalog/gifs', {
+    const res = await authFetch('/api/catalog/gifs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(gif),
@@ -234,7 +362,7 @@ export default function App() {
   }
 
   async function handleToggleGif(gif: AnimatedGifItem) {
-    await fetch(`/api/catalog/gifs/${gif.id}`, {
+    await authFetch(`/api/catalog/gifs/${gif.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: !gif.enabled }),
@@ -242,7 +370,7 @@ export default function App() {
   }
 
   async function handleDeleteGif(id: string) {
-    await fetch(`/api/catalog/gifs/${id}`, { method: 'DELETE' });
+    await authFetch(`/api/catalog/gifs/${id}`, { method: 'DELETE' });
   }
 
   const pendingCount = state.moderationQueue.filter((i) => i.status === 'pending').length;
@@ -291,19 +419,30 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800/90 flex items-center gap-3">
-          <img
-            src={state.wallet.streamerAvatarUrl}
-            alt={state.wallet.streamerName}
-            referrerPolicy="no-referrer"
-            className="w-9 h-9 rounded-full object-cover border border-slate-700 shrink-0"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-white truncate">{state.wallet.streamerName}</p>
-            <p className="text-[11px] text-slate-400">
-              {connected ? 'Tempo real ativo' : 'Reconectando...'}
-            </p>
+        <div className="p-4 border-t border-slate-800/90 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={state.wallet.streamerAvatarUrl}
+              alt={state.wallet.streamerName}
+              referrerPolicy="no-referrer"
+              className="w-9 h-9 rounded-full object-cover border border-slate-700 shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white truncate">{state.wallet.streamerName}</p>
+              <p className="text-[11px] text-slate-400">
+                {connected ? 'Tempo real ativo' : 'Reconectando...'}
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            title="Bloquear painel e sair"
+            aria-label="Sair do painel"
+            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </aside>
 
@@ -352,6 +491,16 @@ export default function App() {
                 );
               })}
             </nav>
+            <div className="p-4 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#161E2E] text-xs font-medium text-slate-300 hover:text-white"
+              >
+                <LogOut className="w-4 h-4" />
+                Sair do Painel
+              </button>
+            </div>
           </aside>
         </div>
       )}
@@ -391,6 +540,7 @@ export default function App() {
             <ModerationView
               queue={state.moderationQueue}
               alertRules={state.alertRules}
+              overlayToken={state.wallet.streamlabsOverlayToken}
               activeOverlayAlert={activeOverlayAlert}
               onDismissOverlay={dismissOverlayAlert}
               onModerateAction={handleModerateAction}

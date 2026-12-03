@@ -1,5 +1,7 @@
 export type Platform = 'twitch' | 'kick' | 'youtube';
 export type PaymentPlatform = Platform | 'crypto' | 'pix';
+export type PaymentMethod = 'crypto' | 'pix';
+export type PixKeyType = 'cpf' | 'cnpj' | 'email' | 'telefone' | 'aleatoria';
 export type Stablecoin = 'USDC' | 'USDT' | 'DAI' | 'BRLA';
 export type CryptoNetwork = 'Polygon' | 'Base' | 'Arbitrum' | 'Solana';
 export type AlertEventType = 'donation' | 'follow' | 'sub';
@@ -10,6 +12,7 @@ export type AnimationPreset =
   | 'cyber-slide'
   | 'trophy-pop';
 export type SoundPreset =
+  | 'ca-ching'
   | 'coin-chime'
   | 'airhorn'
   | 'bruh-bass'
@@ -51,13 +54,16 @@ export interface ModerationItem {
   id: string;
   type: AlertEventType;
   platform: PaymentPlatform;
+  paymentMethod?: PaymentMethod;
   senderName: string;
   message: string;
   stablecoin?: Stablecoin;
   amountToken?: number;
   amountUsd?: number;
+  amountBrl?: number;
   network?: CryptoNetwork;
   txHash?: string;
+  pixEndToEndId?: string;
   memeId?: string;
   memeTitle?: string;
   memeImageUrl?: string;
@@ -140,12 +146,42 @@ export interface WalletConfig {
   solanaAddress: string;
   acceptedCoins: Stablecoin[];
   acceptedNetworks: CryptoNetwork[];
+  pixEnabled: boolean;
+  pixKey: string;
+  pixKeyType: PixKeyType;
+  pixMerchantCity: string;
   minDonationUsd: number;
   autoApproveDonations: boolean;
   autoApproveVoiceNotes: boolean;
   allowViewerVoiceNotes: boolean;
   maxVoiceSeconds: number;
   streamlabsOverlayToken: string;
+}
+
+export interface PublicTipConfig {
+  wallet: Pick<
+    WalletConfig,
+    | 'streamerName'
+    | 'streamerAvatarUrl'
+    | 'evmAddress'
+    | 'solanaAddress'
+    | 'acceptedCoins'
+    | 'acceptedNetworks'
+    | 'pixEnabled'
+    | 'pixKey'
+    | 'pixKeyType'
+    | 'pixMerchantCity'
+    | 'minDonationUsd'
+    | 'allowViewerVoiceNotes'
+    | 'maxVoiceSeconds'
+  >;
+  memes: MemeItem[];
+  gifs: AnimatedGifItem[];
+}
+
+export interface StreamerAuthRecord {
+  salt: string;
+  passwordHash: string;
 }
 
 export interface PlatformStats {
@@ -167,6 +203,7 @@ export interface MonthlyReportRow {
   youtubeSubscribers: number;
   totalSubs: number;
   donationsUsd: number;
+  pixBrl?: number;
   stablecoinBreakdown: Record<Stablecoin, number>;
   avgConcurrentViewers: number;
   retentionRate: number;
@@ -201,10 +238,12 @@ export interface AppState {
   platformStats: PlatformStats[];
   monthlyReports: MonthlyReportRow[];
   pendingPixDonations: PendingPixDonation[];
+  streamerAuth?: StreamerAuthRecord;
 }
 
 export type WsServerEvent =
-  | { type: 'state:sync'; payload: AppState }
+  | { type: 'state:sync'; payload: Omit<AppState, 'streamerAuth'> }
+  | { type: 'overlay:sync'; payload: { alertRules: Record<AlertEventType, AlertRuleConfig> } }
   | { type: 'moderation:queued'; payload: ModerationItem }
   | { type: 'moderation:updated'; payload: ModerationItem }
   | { type: 'alert:trigger'; payload: ModerationItem }
