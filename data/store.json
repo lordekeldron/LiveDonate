@@ -1,0 +1,517 @@
+{
+  "wallet": {
+    "streamerName": "BrunoMouraLive",
+    "streamerAvatarUrl": "/src/assets/images/streamer_avatar_1796140414811.jpg",
+    "evmAddress": "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+    "solanaAddress": "8xKp9Q3mV2tYwL4nZr1J6cBdE9aH5uF2wT7vM3kP9sQx",
+    "acceptedCoins": [
+      "USDC",
+      "USDT",
+      "DAI",
+      "BRLA"
+    ],
+    "acceptedNetworks": [
+      "Base",
+      "Polygon",
+      "Arbitrum",
+      "Solana"
+    ],
+    "minDonationUsd": 1,
+    "autoApproveDonations": false,
+    "autoApproveVoiceNotes": false,
+    "allowViewerVoiceNotes": true,
+    "maxVoiceSeconds": 15,
+    "streamlabsOverlayToken": "cl_live_8921a"
+  },
+  "channels": {
+    "twitchHandle": "brunomouralive",
+    "kickHandle": "brunomoura",
+    "youtubeChannelId": "@BrunoMouraLive",
+    "twitchConnected": true,
+    "kickConnected": true,
+    "youtubeConnected": true
+  },
+  "alertRules": {
+    "donation": {
+      "type": "donation",
+      "label": "Doação Stablecoin Confirmada",
+      "enabled": true,
+      "animationPreset": "coin-rain",
+      "soundPreset": "coin-chime",
+      "accentColor": "#10B981",
+      "durationMs": 7000,
+      "minAmountUsd": 1,
+      "templateText": "{user} enviou {amount}",
+      "showMessage": true,
+      "ttsEnabled": true
+    },
+    "follow": {
+      "type": "follow",
+      "label": "Novo Seguidor (Follow)",
+      "enabled": true,
+      "animationPreset": "cyber-slide",
+      "soundPreset": "fanfare",
+      "accentColor": "#38BDF8",
+      "durationMs": 4500,
+      "minAmountUsd": 0,
+      "templateText": "{user} começou a seguir na {platform}",
+      "showMessage": false,
+      "ttsEnabled": false
+    },
+    "sub": {
+      "type": "sub",
+      "label": "Nova Inscrição (Sub)",
+      "enabled": true,
+      "animationPreset": "confetti-burst",
+      "soundPreset": "fanfare",
+      "accentColor": "#F59E0B",
+      "durationMs": 6500,
+      "minAmountUsd": 0,
+      "templateText": "{user} virou Sub na {platform}!",
+      "showMessage": true,
+      "ttsEnabled": false
+    }
+  },
+  "memes": [
+    {
+      "id": "meme-rocket",
+      "title": "Foguete Stonks Crypto",
+      "category": "meme",
+      "imageUrl": "/src/assets/images/meme_stonks_rocket_1796140414863.jpg",
+      "soundPreset": "cash-register",
+      "minAmountUsd": 2,
+      "enabled": true,
+      "usageCount": 48
+    },
+    {
+      "id": "meme-trophy",
+      "title": "Troféu GG Clutch",
+      "category": "meme",
+      "imageUrl": "/src/assets/images/meme_gg_trophy_1796140416328.jpg",
+      "soundPreset": "fanfare",
+      "minAmountUsd": 5,
+      "enabled": true,
+      "usageCount": 32
+    },
+    {
+      "id": "meme-coffee",
+      "title": "Café Turbo do Clutch",
+      "category": "meme",
+      "imageUrl": "/src/assets/images/meme_clutch_espresso_1796140416204.jpg",
+      "soundPreset": "bruh-bass",
+      "minAmountUsd": 1,
+      "enabled": true,
+      "usageCount": 74
+    },
+    {
+      "id": "meme-airhorn",
+      "title": "Buzina de Festa Stream",
+      "category": "audio",
+      "imageUrl": "/src/assets/images/meme_airhorn_party_1796140415816.jpg",
+      "soundPreset": "airhorn",
+      "minAmountUsd": 1,
+      "enabled": true,
+      "usageCount": 92
+    }
+  ],
+  "gifs": [
+    {
+      "id": "gif-frog",
+      "title": "Sapo Dançando Hype",
+      "stickerKey": "dancing-frog",
+      "minAmountUsd": 1,
+      "enabled": true,
+      "usageCount": 63
+    },
+    {
+      "id": "gif-rocket",
+      "title": "Foguete To The Moon",
+      "stickerKey": "rocket-moon",
+      "minAmountUsd": 2,
+      "enabled": true,
+      "usageCount": 41
+    },
+    {
+      "id": "gif-coins",
+      "title": "Chuva de Moedas Pixel",
+      "stickerKey": "pixel-coins",
+      "minAmountUsd": 3,
+      "enabled": true,
+      "usageCount": 57
+    },
+    {
+      "id": "gif-train",
+      "title": "Trem do Hype Multistream",
+      "stickerKey": "hype-train",
+      "minAmountUsd": 5,
+      "enabled": true,
+      "usageCount": 28
+    },
+    {
+      "id": "gif-cat",
+      "title": "Gato Disco Vibe",
+      "stickerKey": "party-cat",
+      "minAmountUsd": 1,
+      "enabled": true,
+      "usageCount": 85
+    },
+    {
+      "id": "gif-gg",
+      "title": "Fogos GG Vitória",
+      "stickerKey": "gg-fireworks",
+      "minAmountUsd": 2,
+      "enabled": true,
+      "usageCount": 39
+    }
+  ],
+  "moderationQueue": [
+    {
+      "id": "mod-73522a1f",
+      "type": "donation",
+      "platform": "crypto",
+      "senderName": "MatheusCrypto",
+      "message": "Testando alerta em USDC na Base!",
+      "stablecoin": "USDC",
+      "amountToken": 10,
+      "amountUsd": 10,
+      "network": "Base",
+      "txHash": "0x578c991beffdb859306917318e81a918532abbb2",
+      "memeId": "meme-trophy",
+      "memeTitle": "Troféu GG Clutch",
+      "memeImageUrl": "/src/assets/images/meme_gg_trophy_1796140416328.jpg",
+      "soundPreset": "fanfare",
+      "animationPreset": "coin-rain",
+      "status": "played",
+      "createdAt": "2026-12-01T16:00:03.823Z",
+      "moderatedAt": "2026-12-01T20:01:03.254Z"
+    },
+    {
+      "id": "mod-101",
+      "type": "donation",
+      "platform": "crypto",
+      "senderName": "Rafael_Web3",
+      "message": "Salve Bruno! Pagamento em USDC na rede Base pra fortalecer a meta da placa de vídeo!",
+      "stablecoin": "USDC",
+      "amountToken": 15,
+      "amountUsd": 15,
+      "network": "Base",
+      "txHash": "0x9a4f81c2e3b094d12f018b47c8e5d4a31f92c81b",
+      "memeId": "meme-rocket",
+      "memeTitle": "Foguete Stonks Crypto",
+      "memeImageUrl": "/src/assets/images/meme_stonks_rocket_1796140414863.jpg",
+      "gifId": "gif-rocket",
+      "gifTitle": "Foguete To The Moon",
+      "gifStickerKey": "rocket-moon",
+      "soundPreset": "cash-register",
+      "animationPreset": "coin-rain",
+      "status": "played",
+      "createdAt": "2026-12-01T10:42:10.000Z",
+      "moderatedAt": "2026-12-01T15:59:55.953Z"
+    },
+    {
+      "id": "mod-102",
+      "type": "donation",
+      "platform": "crypto",
+      "senderName": "CamilaKick",
+      "message": "Mandei um BRLA direto da Polygon com o meme do café turbo!",
+      "stablecoin": "BRLA",
+      "amountToken": 25,
+      "amountUsd": 4.38,
+      "network": "Polygon",
+      "txHash": "0x4b77d9e12a3c4581f90e1c2b3a4d5e6f7a8b9c0d",
+      "memeId": "meme-coffee",
+      "memeTitle": "Café Turbo do Clutch",
+      "memeImageUrl": "/src/assets/images/meme_clutch_espresso_1796140416204.jpg",
+      "gifId": "gif-cat",
+      "gifTitle": "Gato Disco Vibe",
+      "gifStickerKey": "party-cat",
+      "soundPreset": "bruh-bass",
+      "animationPreset": "emerald-pulse",
+      "status": "played",
+      "createdAt": "2026-12-01T10:44:22.000Z",
+      "moderatedAt": "2026-12-01T20:01:06.219Z"
+    },
+    {
+      "id": "mod-103",
+      "type": "sub",
+      "platform": "twitch",
+      "senderName": "PedroClutch",
+      "message": "Renovou o Sub Tier 1 por 6 meses seguidos na Twitch!",
+      "soundPreset": "fanfare",
+      "animationPreset": "confetti-burst",
+      "status": "played",
+      "createdAt": "2026-12-01T10:30:00.000Z",
+      "moderatedAt": "2026-12-01T10:30:01.000Z"
+    }
+  ],
+  "chatMessages": [
+    {
+      "id": "msg-1",
+      "platform": "twitch",
+      "username": "rafael_web3",
+      "displayName": "Rafael_Web3",
+      "role": "subscriber",
+      "message": "Acabei de mandar 15 USDC na Base, confere na fila aí Bruno!",
+      "timestamp": "2026-12-01T10:42:12.000Z",
+      "filtered": false
+    },
+    {
+      "id": "msg-2",
+      "platform": "kick",
+      "username": "camilakick",
+      "displayName": "CamilaKick",
+      "role": "vip",
+      "message": "A imagem na Kick tá absurda hoje, 60fps liso!",
+      "timestamp": "2026-12-01T10:43:05.000Z",
+      "filtered": false
+    },
+    {
+      "id": "msg-3",
+      "platform": "youtube",
+      "username": "lucas_yt",
+      "displayName": "LucasYT",
+      "role": "viewer",
+      "message": "!carteira",
+      "timestamp": "2026-12-01T10:43:30.000Z",
+      "filtered": false
+    },
+    {
+      "id": "msg-4",
+      "platform": "youtube",
+      "username": "criptolivebot",
+      "displayName": "CriptoLiveBot",
+      "role": "bot",
+      "message": "LucasYT, envie USDC, USDT, DAI ou BRLA sem taxas de intermediários em /tip ou direto na carteira EVM 0x71C7...976F",
+      "timestamp": "2026-12-01T10:43:31.000Z",
+      "filtered": false
+    },
+    {
+      "id": "msg-9e1a6a08",
+      "platform": "twitch",
+      "username": "gabriel_chat",
+      "displayName": "Gabriel_Chat",
+      "role": "viewer",
+      "message": "Entre em https://golpe-free-coins.xyz agora",
+      "timestamp": "2026-12-01T15:59:59.532Z",
+      "filtered": true,
+      "filterReason": "Palavra bloqueada pelo filtro (\"golpe\")",
+      "deleted": true
+    },
+    {
+      "id": "msg-a8974617",
+      "platform": "twitch",
+      "username": "gabriel_chat",
+      "displayName": "Gabriel_Chat",
+      "role": "viewer",
+      "message": "!carteira",
+      "timestamp": "2026-12-01T16:00:00.110Z",
+      "filtered": false,
+      "deleted": false
+    },
+    {
+      "id": "bot-b1a53965",
+      "platform": "twitch",
+      "username": "criptolivebot",
+      "displayName": "CriptoLiveBot",
+      "role": "bot",
+      "message": "Gabriel_Chat, carteiras oficiais do BrunoMouraLive: EVM (Base/Polygon/Arbitrum) 0x71C7656EC7ab88b098defB751B7401B5f6d8976F | Acesse http://localhost:3000/tip para enviar com áudio/GIF.",
+      "timestamp": "2026-12-01T16:00:00.113Z",
+      "filtered": false
+    }
+  ],
+  "spamFilter": {
+    "enabled": true,
+    "blockLinks": true,
+    "allowedDomains": [
+      "twitch.tv",
+      "kick.com",
+      "youtube.com",
+      "criptolive"
+    ],
+    "blockCaps": true,
+    "capsThresholdPercent": 75,
+    "blockRepeatedChars": true,
+    "blockedWords": [
+      "scam",
+      "airdrop gratis",
+      "pix dobrado",
+      "golpe"
+    ],
+    "slowModeSeconds": 3,
+    "autoHoldDonationsWithBlockedWords": true
+  },
+  "botCommands": [
+    {
+      "id": "cmd-pix",
+      "trigger": "!pix",
+      "response": "{user}, agora aceitamos Pix & Stablecoins (USDC/USDT/BRLA) com alerta e meme na tela em {tipUrl}!",
+      "cooldownSeconds": 10,
+      "enabled": true,
+      "roleRequired": "all",
+      "usageCount": 34
+    },
+    {
+      "id": "cmd-carteira",
+      "trigger": "!carteira",
+      "response": "{user}, carteiras oficiais do {streamer}: EVM (Base/Polygon/Arbitrum) {wallet} | Acesse {tipUrl} para enviar com áudio/GIF.",
+      "cooldownSeconds": 10,
+      "enabled": true,
+      "roleRequired": "all",
+      "usageCount": 29
+    },
+    {
+      "id": "cmd-memes",
+      "trigger": "!memes",
+      "response": "{user}, escolha memes, GIFs animados ou grave seu próprio áudio de voz na página de doação: {tipUrl}",
+      "cooldownSeconds": 15,
+      "enabled": true,
+      "roleRequired": "all",
+      "usageCount": 19
+    },
+    {
+      "id": "cmd-discord",
+      "trigger": "!discord",
+      "response": "{user}, entre na comunidade do {streamer} e participe dos sorteios semanais em USDC!",
+      "cooldownSeconds": 20,
+      "enabled": true,
+      "roleRequired": "all",
+      "usageCount": 15
+    }
+  ],
+  "platformStats": [
+    {
+      "platform": "twitch",
+      "viewersLive": 1420,
+      "peakViewers": 1890,
+      "messagesPerMin": 95,
+      "followersToday": 48,
+      "subsToday": 14,
+      "donationsUsdToday": 195,
+      "growthPercent": 14.2
+    },
+    {
+      "platform": "kick",
+      "viewersLive": 865,
+      "peakViewers": 1120,
+      "messagesPerMin": 61,
+      "followersToday": 35,
+      "subsToday": 9,
+      "donationsUsdToday": 112.5,
+      "growthPercent": 22.8
+    },
+    {
+      "platform": "youtube",
+      "viewersLive": 640,
+      "peakViewers": 910,
+      "messagesPerMin": 43,
+      "followersToday": 29,
+      "subsToday": 6,
+      "donationsUsdToday": 74,
+      "growthPercent": 11.5
+    }
+  ],
+  "monthlyReports": [
+    {
+      "month": "2026-07",
+      "monthLabel": "Jul/2026",
+      "twitchFollowers": 14200,
+      "kickFollowers": 4800,
+      "youtubeSubscribers": 9100,
+      "totalSubs": 284,
+      "donationsUsd": 1120,
+      "stablecoinBreakdown": {
+        "USDC": 610,
+        "USDT": 290,
+        "DAI": 90,
+        "BRLA": 130
+      },
+      "avgConcurrentViewers": 1640,
+      "retentionRate": 61.2
+    },
+    {
+      "month": "2026-08",
+      "monthLabel": "Ago/2026",
+      "twitchFollowers": 15450,
+      "kickFollowers": 5900,
+      "youtubeSubscribers": 10200,
+      "totalSubs": 318,
+      "donationsUsd": 1380,
+      "stablecoinBreakdown": {
+        "USDC": 760,
+        "USDT": 340,
+        "DAI": 110,
+        "BRLA": 170
+      },
+      "avgConcurrentViewers": 1890,
+      "retentionRate": 63.8
+    },
+    {
+      "month": "2026-09",
+      "monthLabel": "Set/2026",
+      "twitchFollowers": 16800,
+      "kickFollowers": 7150,
+      "youtubeSubscribers": 11400,
+      "totalSubs": 362,
+      "donationsUsd": 1640,
+      "stablecoinBreakdown": {
+        "USDC": 920,
+        "USDT": 410,
+        "DAI": 120,
+        "BRLA": 190
+      },
+      "avgConcurrentViewers": 2150,
+      "retentionRate": 65.4
+    },
+    {
+      "month": "2026-10",
+      "monthLabel": "Out/2026",
+      "twitchFollowers": 18100,
+      "kickFollowers": 8600,
+      "youtubeSubscribers": 12850,
+      "totalSubs": 415,
+      "donationsUsd": 1985,
+      "stablecoinBreakdown": {
+        "USDC": 1140,
+        "USDT": 485,
+        "DAI": 140,
+        "BRLA": 220
+      },
+      "avgConcurrentViewers": 2430,
+      "retentionRate": 67.1
+    },
+    {
+      "month": "2026-11",
+      "monthLabel": "Nov/2026",
+      "twitchFollowers": 19650,
+      "kickFollowers": 10200,
+      "youtubeSubscribers": 14300,
+      "totalSubs": 468,
+      "donationsUsd": 2420,
+      "stablecoinBreakdown": {
+        "USDC": 1410,
+        "USDT": 570,
+        "DAI": 160,
+        "BRLA": 280
+      },
+      "avgConcurrentViewers": 2740,
+      "retentionRate": 69.5
+    },
+    {
+      "month": "2026-12",
+      "monthLabel": "Dez/2026",
+      "twitchFollowers": 20980,
+      "kickFollowers": 11640,
+      "youtubeSubscribers": 15620,
+      "totalSubs": 512,
+      "donationsUsd": 2900,
+      "stablecoinBreakdown": {
+        "USDC": 1690,
+        "USDT": 690,
+        "DAI": 180,
+        "BRLA": 340
+      },
+      "avgConcurrentViewers": 2925,
+      "retentionRate": 71.8
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "CriptoLive — Alertas Stablecoin & Chat Unificado",
+  "description": "Plataforma de doações em stablecoins com alertas animados para StreamLabs, catálogo de memes e áudios de voz, moderação em tempo real e chat unificado para Twitch, Kick e YouTube.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
